@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>rtspview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #wrap { position: relative; width: 100%; height: 100%; }
+  video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+  video.cover { object-fit: cover; }
+  #status {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    color: #ccc; font: 14px/1.5 -apple-system, "Noto Sans TC", sans-serif;
+    pointer-events: none; text-align: center;
+  }
+  #status.hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <!-- iOS Safari：autoplay 必須 muted，且須有 playsinline -->
+  <video id="video" autoplay muted playsinline></video>
+  <div id="status">連線中…</div>
+</div>
+<script src="./rtspview.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  const video = document.getElementById('video');
+  const statusEl = document.getElementById('status');
+
+  // ---- 可調參數（皆有預設）----
+  const wsPath  = params.get('ws')   || '/rtspview/ws';   // 訊號 WS 端點路徑
+  const icePath = params.get('ice')  || '/rtspview/ice';  // ICE 設定端點（選用）
+  const src     = params.get('src')  || '';               // 來源 id
+  const mode    = params.get('mode') || 'live';           // live | playback
+
+  if (params.get('muted') === '0') video.muted = false;
+  if (params.get('controls') === '1') video.controls = true;
+  if (params.get('fit') === 'cover') video.classList.add('cover');
+
+  function setStatus(t) {
+    if (t) { statusEl.textContent = t; statusEl.classList.remove('hidden'); }
+    else statusEl.classList.add('hidden');
+  }
+
+  // 組裝訊號 WS URL（同站，自動 ws/wss）。
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  let wsURL = `${proto}//${location.host}${wsPath}?src=${encodeURIComponent(src)}&mode=${encodeURIComponent(mode)}`;
+  if (mode === 'playback') {
+    const start = params.get('start');
+    if (start) wsURL += `&start=${encodeURIComponent(start)}`;
+    const preload = params.get('preload');
+    if (preload) wsURL += `&preload=${encodeURIComponent(preload)}`;
+    const end = params.get('end');
+    if (end) wsURL += `&end=${encodeURIComponent(end)}`;
+  }
+  const token = params.get('token');
+  if (token) wsURL += `&token=${encodeURIComponent(token)}`;
+
+  RtspView.connect({ video, wsURL, iceURL: icePath, onStatus: setStatus });
+})();
+</script>
+</body>
+</html>
