@@ -1,0 +1,69 @@
+# 當 CHANGELOG.md 最上面的版本標題還沒有對應標籤時發版。
+# 發版方式：把「## 未發布」改成「## vX.Y.Z（日期）」並推送到 main。
+# 本流程先跑單元測試，通過後建立標籤 vX.Y.Z 與 GitHub Release，
+# Release 說明取自該版本在 CHANGELOG.md 的段落。
+# 由 GITHUB_TOKEN 建立的標籤不會再觸發任何流程，不會重複發佈。
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - CHANGELOG.md
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: 從 CHANGELOG.md 取版本
+        id: version
+        run: |
+          v=$(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | sed 's/^## //')
+          if [ -z "$v" ]; then
+            echo "CHANGELOG.md 沒有版本標題"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then
+            echo "$v 已發佈過，略過"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "發佈 $v"
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-go@v6
+        if: steps.version.outputs.new == 'true'
+        with:
+          go-version-file: go.mod
+
+      - name: 單元測試
+        if: steps.version.outputs.new == 'true'
+        run: go test -count=1 ./...
+
+      - name: Release 說明
+        if: steps.version.outputs.new == 'true'
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="## $V" 'index($0, v) == 1 {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          cat notes.md
+
+      - name: 建立標籤與 Release
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+        run: gh release create "$V" --target "$GITHUB_SHA" --title "$V" --notes-file notes.md
