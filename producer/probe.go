@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/bluenviron/gortsplib/v5"
-	"github.com/bluenviron/gortsplib/v5/pkg/base"
 	"github.com/bluenviron/gortsplib/v5/pkg/format"
 )
 
@@ -38,9 +37,9 @@ const probeTimeout = 10 * time.Second
 // 瀏覽器須以「與來源相符的 profile」建解碼器，否則 High profile 影像會協商成 Baseline
 // 解碼器而解不出畫面（連得上卻黑畫面）。非 H.264 或無 SPS 時回空字串。
 func Probe(url string) (codec Codec, h264ProfileLevelID string, err error) {
-	u, err := base.ParseURL(url)
+	u, err := parseURL(url)
 	if err != nil {
-		return CodecOther, "", fmt.Errorf("parse rtsp url: %w", err)
+		return CodecOther, "", err
 	}
 	c := &gortsplib.Client{
 		Scheme:       u.Scheme,

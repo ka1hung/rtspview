@@ -38,11 +38,8 @@ H.265 相容、長 GOP 秒開、含壞軌攝影機、斷線回收、各家 NVR �
 
 ## 安裝
 
-本 repo 為私有，取用前先讓 Go 略過公開 proxy 與 checksum 資料庫，並以 git 憑證存取：
-
 ```bash
-go env -w GOPRIVATE=github.com/ka1hung/*
-go get github.com/ka1hung/rtspview@v0.1.0
+go get github.com/ka1hung/rtspview@v0.1.1
 ```
 
 ```go
@@ -218,9 +215,15 @@ go run ./examples/single-view -live "rtsp://user:pass@192.168.1.10:554/stream1"
 
 ## 注意事項
 
+- **帳密含特殊符號**：`%`、`#`、`/`、`?` 等字元須先做 URL 編碼；建議用 `url.UserPassword(帳號, 密碼)`
+  組網址，會自動處理。網址解析失敗時回 `producer.ErrInvalidURL`，訊息不含網址內容。
 - **H.265**：瀏覽器需 Chrome 136+ / Safari 18+；伺服器端零轉碼直通，不需 ffmpeg。
 - **長 GOP**：快取會容納一個完整 GOP；建議在攝影機端把 I-frame 間隔設為 1～2s，
   兼顧記憶體與秒開。
 - **僅視訊**：目前直通視訊軌（H.264/H.265）；音訊與 MJPEG 等不支援直通。
 - **資源回收**：每個 WS 連線對應一次 `Serve`；連線結束（含分頁崩潰、休眠，由
   心跳偵測）即自動回收 PeerConnection 與（無人共看時）RTSP 拉流。
+
+## 授權
+
+[MIT](LICENSE)

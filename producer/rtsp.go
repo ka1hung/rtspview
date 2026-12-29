@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/bluenviron/gortsplib/v5"
-	"github.com/bluenviron/gortsplib/v5/pkg/base"
 	"github.com/bluenviron/gortsplib/v5/pkg/description"
 	"github.com/bluenviron/gortsplib/v5/pkg/format"
 	"github.com/pion/rtp"
@@ -37,9 +36,9 @@ type RTSP struct {
 // Run 連線、取流並把視訊 RTP 經 Out 直通送出，直到 ctx 取消或發生錯誤。
 // 回傳的錯誤交由上層（Stream 生命週期）決定是否重連。
 func (p *RTSP) Run(ctx context.Context) error {
-	u, err := base.ParseURL(p.URL)
+	u, err := parseURL(p.URL)
 	if err != nil {
-		return fmt.Errorf("parse rtsp url: %w", err)
+		return err
 	}
 
 	// 強制 RTSP over TCP（interleaved）：避免 UDP 在區域網路/無線下掉封包，
